@@ -90,6 +90,7 @@
   <div class="wrap htop">
     <div class="logo"><span class="dot"></span>TradieSites <small>Lead Tracker</small></div>
     <div class="hactions">
+      <button class="btn ghost sm" id="msgBtn" title="Edit your outreach message + demo link">✉️ Message</button>
       <button class="btn ghost sm" id="importBtn">Import</button>
       <button class="btn ghost sm" id="exportBtn">Export backup</button>
       <button class="btn" id="addBtn">+ Add lead</button>
@@ -146,6 +147,18 @@
   </div>
 </div>
 
+<!-- outreach message settings -->
+<div class="ov" id="msgOv">
+  <div class="modal">
+    <h2>Your outreach message</h2>
+    <p style="color:var(--muted);font-size:.86rem;margin-bottom:14px">Used to <b>prefill</b> WhatsApp & email when you tap a lead. Placeholders: <span class="amber">{{biz}}</span> <span class="amber">{{name}}</span> <span class="amber">{{trade}}</span> <span class="amber">{{link}}</span>.</p>
+    <div class="fg"><label>Your demo link (AI Care Plan sales page)</label><input id="sDemo" placeholder="https://akilanan.github.io/tradiesites-careplan/" /></div>
+    <div class="fg"><label>WhatsApp / SMS message</label><textarea id="sWa" style="min-height:110px"></textarea></div>
+    <div class="fg"><label>Email subject</label><input id="sSubj" /></div>
+    <div class="mfoot"><button class="btn ghost" onclick="document.getElementById('msgOv').classList.remove('show')">Cancel</button><button class="btn" id="sSave" style="margin-left:auto">Save message</button></div>
+  </div>
+</div>
+
 <input type="file" id="fileInput" accept="application/json" style="display:none" />
 <div class="toast" id="toast"></div>
 
@@ -161,6 +174,27 @@ const STAGES=[
 ];
 const LOST='lost';
 let leads=load();
+
+// --- outreach message settings (prefill WhatsApp/email) ---
+const MKEY='ts_msg_v1';
+const DEFAULT_MSG={
+  demo:'https://akilanan.github.io/tradiesites-careplan/',
+  wa:"Hi {{name}}, it's Akilan from TradieSites 👋 I help {{trade}}s like {{biz}} stop losing leads when you're on a job and can't answer the phone. Built a quick 2-min demo of how it works: {{link}} — worth a look?",
+  subj:'Quick idea for {{biz}}'
+};
+function loadMsg(){try{return Object.assign({},DEFAULT_MSG,JSON.parse(localStorage.getItem(MKEY))||{})}catch(e){return{...DEFAULT_MSG}}}
+let MSG=loadMsg();
+function fillTpl(t,l){return (t||'').replace(/{{biz}}/g,l.biz||'there').replace(/{{name}}/g,l.name||'there')
+  .replace(/{{trade}}/g,(l.trade||'tradie').toLowerCase()).replace(/{{link}}/g,MSG.demo||'')}
+document.getElementById('msgBtn').onclick=()=>{
+  document.getElementById('sDemo').value=MSG.demo;document.getElementById('sWa').value=MSG.wa;document.getElementById('sSubj').value=MSG.subj;
+  document.getElementById('msgOv').classList.add('show');
+};
+document.getElementById('sSave').onclick=()=>{
+  MSG={demo:document.getElementById('sDemo').value.trim(),wa:document.getElementById('sWa').value,subj:document.getElementById('sSubj').value};
+  localStorage.setItem(MKEY,JSON.stringify(MSG));document.getElementById('msgOv').classList.remove('show');render();toast('Message saved ✓');
+};
+document.getElementById('msgOv').addEventListener('click',e=>{if(e.target.id==='msgOv')e.currentTarget.classList.remove('show')});
 
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
 function save(){localStorage.setItem(KEY,JSON.stringify(leads));render()}
@@ -266,8 +300,8 @@ function card(l){
     ${l.notes?`<div class="meta" style="margin-top:7px">${esc(l.notes).slice(0,90)}${l.notes.length>90?'…':''}</div>`:''}
     <div class="acts">
       ${l.phone?`<a class="iact call" href="tel:${esc(l.phone)}" title="Call">📞</a>
-      <a class="iact wa" href="${waLink(l.phone)}" target="_blank" rel="noopener" title="WhatsApp">💬</a>`:''}
-      ${l.email?`<a class="iact mail" href="mailto:${esc(l.email)}?subject=Quick%20idea%20for%20${encodeURIComponent(l.biz)}" title="Email">✉️</a>`:''}
+      <a class="iact wa" href="${waLink(l.phone)}?text=${encodeURIComponent(fillTpl(MSG.wa,l))}" target="_blank" rel="noopener" title="WhatsApp (prefilled)">💬</a>`:''}
+      ${l.email?`<a class="iact mail" href="mailto:${esc(l.email)}?subject=${encodeURIComponent(fillTpl(MSG.subj,l))}&body=${encodeURIComponent(fillTpl(MSG.wa,l))}" title="Email (prefilled)">✉️</a>`:''}
       <a class="iact edit" onclick="openModal('${l.id}')" title="Edit">✏️</a>
     </div>
   </div>`;
